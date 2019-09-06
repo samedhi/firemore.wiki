@@ -1,0 +1,558 @@
+{:title "README"
+ :layout :post
+ :klipse true
+ :tags  ["documentation" "firemore" "firestore"]}
+
+# WIP WIP WIP WIP WIP WIP
+# THIS IS NOT IMPLEMENTED YET! I THOUGHT IT WOULD BE INTERESTING TO WRITE THE DOCUMENTATION FIRST AND THE ACTUAL TEST AND CODE SECOND. I AM CURRENTLY STILL WORKING ON THE DOCUMENTATION FOR THIS 
+- [x] Documentation
+- [x] Klipse Integration
+- [ ] Unit Test
+- [ ] Code
+- [ ] Example Project
+
+# Firemore
+
+Firemore is a library for writing [clojure](https://clojure.org/)([script](https://clojurescript.org/)) applications using [Google Firestore](https://cloud.google.com/firestore).
+
+Main features include:
+1. A direct API to the [Firestore Database](https://firebase.google.com/docs/firestore).
+1. Automatic conversions between clojure maps and Firestore documents.
+1. A channels based API for getting and observing Firestore documents.
+1. A binding between the Firestore Cloud database and a local clojure atom (great for om/re-frame/reagent).
+1. A sensible Authentication solution for managing your users.
+
+# Table of Contents
+1. [Getting Started](#getting_started)
+1. [Usage](#usage)
+1. [API](#api)
+1. [Contributing](#contributing)
+1. [Credits](#credits)
+1. [License](#license)
+
+# Getting Started
+
+To use firemore in an existing project, simply add this to your dependencies in project.clj ([lein](https://github.com/technomancy/leiningen)) or build.boot ([boot](https://github.com/boot-clj/boot)).
+
+;; This line does not work, haven't published to clojars yet.
+
+!!!!! [com.read-line/firemore "0.1.0"] @clojars !!!!!!
+
+# Usage
+
+The following is a walkthrough of the main features of Firemore.
+
+## Preamble
+
+```language-klipse
+(ns firemore.readme
+  (:require
+   [cljs.core.async :as async])
+  (:require-macros
+   [cljs.core.async.macros :refer [go-loop go]]))
+```
+
+```language-klipse
+(require '[cljs.pprint :as pprint])
+
+(import '[goog.string StringBuffer])
+
+(defn ->output-fx []
+  (let [captured-container js/klipse-container
+        a (atom [])]
+    (fn [k v]
+      (let [sb (StringBuffer.)]
+        (binding [*out* (StringBufferWriter. sb)]
+          (pprint/pprint v *out*)
+          (swap! a conj [k (str sb)])
+          (set!
+            (.-innerHTML captured-container)
+            (str "\nOUTPUT:\n\n" 
+              (clojure.string/join
+                "\n"
+                (for [[k s] @a] (str "[" k "] ->\n" s))))))))))
+
+:done
+```
+
+The above code simply sets our current namespace to `firemore.readme` as well 
+as requiring a few libraries we are going to need for the following examples. We will 
+need the `cljs.core.async` libraries because we are doing asynchronous things across
+the network and we want to make our code sane. 
+
+<pre>
+<code class="language-klipse" data-external-libs="http://localhost:8000/src">
+(require '[firemore.core :as firemore])
+</code>
+</pre>
+
+We need firemore because... well, this is the walkthrough for the Firemore library.
+
+```language-klipse
+(def initial-luke 
+  {:force-user? true
+   :hair-color :blonde
+   :first-name "Luke"
+   :last-name "Skywalker"
+   :occupation "farm boy"})
+```
+
+We also declare some `initial-luke` data that we will use as a document in the following examples.
+
+## References
+
+Read the documentation on [documents, collections, and references](https://firebase.google.com/docs/firestore/data-model) (just
+the linked page). Go ahead. I'll wait.
+
+As you just read, a Firestore reference is a javascript object with a
+bunch of functions attached to it. A Firemore reference is a vector of
+keywords or strings with length at least 1.
+
+So, the following document reference in Firestore:
+
+```javascript
+db.collection('users').doc('alovelace');
+```
+
+Becomes this in Firemore:
+
+```language-klipse
+["users" "alovelace"] ;; OR
+[:users  "alovelace"]  ;; OR
+["users" :alovelace]  ;; OR
+[:users  :alovelace]
+```
+
+Keywords and strings are interchangeable in a reference. I prefer to use keywords
+in collection (odd) positions and strings in id (even) positions; but it is up to
+you.
+
+Note that a vector with an even number of keywords and strings must be a
+reference to a document, while a vector with a odd number of keywords and
+strings must be a reference to a collection. So `[:users]` is a reference to
+the `users` collection. While `[:users "alovelace"]` is a reference to a
+document *within* the `users` collection.
+
+## Read from Firestore
+
+Does Luke Skywalker have Force powers? I can never remember? Let's check!
+```language-klipse
+(go
+  (let [->output (->output-fx)
+        user-id (async/<! (firemore/uid))
+        luke-reference [:users user-id :characters "luke-example-1"]]
+        
+    ;; Write luke into the database so we have something to read.
+    (async/<! (firemore/write! luke-reference initial-luke))
+
+    ;; Then read luke back from the database and print the result
+    (->output "luke" (async/<! (firemore/get luke-reference)))))
+    
+:done
+```
+
+That's right, he does have Force powers! Couldn't remember.
+
+Note that the reference begins with `[:users user-id]`. This is because
+I have set up [security rules](https://firebase.google.com/docs/firestore/security/get-started)
+so you and only you may read and write to the location
+under `users/<user-id>` in the Firestore database. This is necessary because
+this database is being used by everyone currently reading this documentation. The
+security rule allows me to carve out a little place in the database for you to
+play without conflicting with others.
+
+
+A firemore document is a regular [clojure map](https://clojure.org/reference/data_structures#Maps).
+Firemore attempts to provide useful defaults for converting the json like 
+Firestore document to a clojure like Firemore document. 
+
+```no-highlight
+Usage:
+(get reference)
+
+Returns a channel. If a document exist at reference, it will be put! upon the
+channel. If no document exist at reference, then :firemore/no-document will be
+put! on the channel. The channel will then be closed.
+
+Note:
+put! ->  clojure.core.async/put!
+```
+
+But what if I want to see Luke change over time? What if I want to observe
+Luke's Heroic Journey? Rather than getting Luke once, let's watch him.
+
+```language-klipse
+(go
+  (let [->output (->output-fx)
+        user-id (async/<! (firemore/uid))
+        luke-reference [:users user-id :characters "luke-example-2"]]
+        
+    ;; Write Luke so we have something to watch
+    (firemore/write! luke-reference initial-luke)
+  
+    (let [luke-chan (firemore/watch luke-reference)]
+      ;; Luke's journey starts off as a farmboy
+      (->output "Teenage Luke" (async/<! luke-chan))
+
+      ;; Changing Luke's adult occupation...
+      (async/<! (firemore/write! luke-reference (assoc initial-luke :occupation "jedi")))
+      (->output "Adult Luke" (async/<! luke-chan))
+
+      ;; Changing to Lukes final occupation after episode 7
+      (async/<! (firemore/write! luke-reference (assoc initial-luke :occupation "One with the Force")))
+      (->output "Episode 8 Luke" (async/<! luke-chan))
+
+      ;; Remove luke from the Firestore database
+      (async/<! (firemore/delete! luke-reference))
+      (->output "Deleted Luke" (async/<! luke-chan))
+
+      ;; Remember to close the channel when you are done with it!
+      (async/close! luke-chan))))
+      
+:done
+```
+
+In the above example, the first value of Luke pulled from `luke-chan` is placed
+within `initial-luke`. This is the current value of Luke and is equivalent to what
+you would get with `get`. Every time I `write!`, `merge!` or `delete!` upon the
+`luke-reference`, I get the updated version of Luke `put!` upon the `luke-chan`.
+
+```no-highlight
+Usage:
+(watch reference)
+
+Returns a channel. If a document exist at reference, it will be put! upon
+the channel. If no document exist at reference, then :firemore/no-document will
+be put! on the channel. As the document at reference is updated through
+time, the channel will put! the newest value of the document (if it exist)
+or :firemore/no-document (if it does not) upon the channel.
+
+Important: close! the channel to clean up the state machine feeding this
+channel. Failure to close the channel will result in a memory leak.
+
+Note:
+put! ->  clojure.core.async/put!
+close! ->  clojure.core.async/close!
+```
+
+## Write to Firestore
+
+```no-highlight
+Usage:
+(write! reference m)
+
+Returns a channel. Overwrites the document at reference with m.  Iff an error
+occurs when writing m to Firestore, then the error will be put! upon the
+channel. The channel will then be closed.
+
+Note:
+put! ->  clojure.core.async/put!
+```
+
+```no-highlight
+Usage:
+(merge! reference m)
+
+Returns a channel. Updates (merges in novelty) the document at reference with m.
+Iff an error occurs when writing m to Firestore, then the error will be put!
+upon the channel. The channel will then be closed.
+
+Note:
+put! ->  clojure.core.async/put!
+```
+
+```no-highlight
+Usage:
+(delete! reference)
+
+Returns a channel. Iff an error occurs when deleting reference from Firestore,
+then the error will be put! upon the channel. The channel will then be closed.
+
+Note:
+put! -> clojure.core.async/put!
+```
+
+## Queries
+
+First [read the documentation on queries](https://firebase.google.com/docs/firestore/query-data/queries). As you just read, in Firestore queries are built from a collection reference. In
+Firemore queries are built by adding a query map to the end of the reference vector.
+
+So this in Firestore
+```javascript
+db.collection("cities").where("state", "==", "CA").where("population", "<", 1000000);
+```
+
+becomes this in firemore
+```language-klipse
+[:cities {:where [["state" "==" "CA"]
+                  ["population" "<" 1000000]]}]
+```
+
+Queries also support the [orderBy and limit option](https://firebase.google.com/docs/firestore/query-data/order-limit-data).
+
+So this in Firestore
+```javascript
+citiesRef.where("population", ">", 100000).orderBy("population").orderBy("state", "desc").limit(2)
+```
+
+becomes this in firemore
+```language-klipse
+[:cities {:where [["population" "<" 1000000]]
+          :order [["population" "asc"] ["state" "desc"]]
+          :limit 2}]
+```
+
+If you have only one `:where` clause predicate, it is fine to specify it as a
+single vector. So this is also equivalent to the above.
+
+```language-klipse
+[:cities {:where ["population" "<" 1000000]
+          :order [["population" "asc"] ["state" "desc"]]
+          :limit 2}]
+```
+
+In a similar fashion, the `:order` values are expanded into 2 element
+vectors of `[<property> "asc"]` if they are specified as strings. So the following
+is also equivalent to the above.
+
+```language-klipse
+[:cities {:where ["population" "<" 1000000]
+          :order ["population" ["state" "desc"]]
+          :limit 2}]
+```
+
+Finally, the `:start-at`, `:start-after`, and `end-at` options from [paginate data with query-cursors](https://firebase.google.com/docs/firestore/query-data/query-cursors)
+are also supported as options.
+
+## Build Local State Atom
+
+Let's say you needed to keep track of the best of the [Three Stooges](https://en.wikipedia.org/wiki/The_Three_Stooges)? How might you go about doing this with our current knowledge?
+
+```html
+The best stooge is <span id="best-stooge-value"></span>.
+
+<button id="moe-button"></button>
+<button id="larry-button"></button>
+<button id="curly-button"></button>
+```
+
+```language-klipse
+(def best-stooge-reference [:users user-id :best "stooge"])
+
+(def best-stooge-chan (watch best-stooge-reference))
+
+(go-loop []
+  (when-let [{:keys [value]} (<! best-stooge-chan)]
+    (aset! (js/document.querySelector "#best-stooge-value") "value" value)
+    (recur)))
+
+(doseq [stooge ["moe" "larry" "curly"]]
+  (aset! (js/document.querySelector (str "#" stooge "-button"))
+         "onclick"
+         (fn [event] (merge! counter-reference {:value stooge}))))
+```
+
+The previous code does works. However, it is an annoyance to have to create a
+channel from a reference, create a `go-loop` that consumes from said channel,
+and close the channel in order to properly dispose of the `go-loop`.
+
+Firemore has a solution to that.
+
+```language-klipse
+(def atm (atom {:paths {[:friends] [:app user-id :friends]
+                        [:enemies] [:app user-id :enemies]
+                        [:favorite :dog] [:app user-id :favorite "dog"]
+                        [:favorite :cat] [:app user-id :favorite "cat"]}}))
+
+;; Allows us to see the changes to the atom over time
+(add-watch atm :print-firestore-changes
+  (fn [_ _ old new]
+    (let [only-in-old only-in-new _] (clojure.data/diff old new)]
+      (when-not (empty? only-in-old)
+        (println "Removed:")
+        (doseq [o only-in-old]
+          (println "-" o)))
+      (when-not (empty? only-in-new)
+        (println "Added:")
+        (doseq [n only-in-new]
+          (println "-" n))))))
+
+;; Updates figure-1 to the newest value
+(add-watch atm :display-atom
+  (fn [_ _ _ new] (display-atom "figure-1" new)))
+
+(hydrate atm)
+```
+As you can see in **figure-1**, all of the path/reference (key/value) pairs
+within `:paths` have become realized things within `:firestore`. If you remove
+a key from `:paths` it will remove the same path from within `:firestore`.
+Similarly if you add a new path/reference to `:paths` it will add a
+corresponding location in `:firestore`.
+
+```no-highlight
+Usage:
+(hydrate atom)
+
+Returns nil. Noop if atom is already hydrated. Adds a watch that causes atom to
+automatically sync its :paths and :references root keys. :paths should be a
+key value pair where the key is a path and the value is a reference. :paths can
+have keys added and removed. :references will throw a error if you attempt to
+modify them.
+```
+
+```no-highlight
+Usage:
+(unhydrate atom)
+
+Returns nil. Noop if atom is already unhydrated.
+```
+
+## Authentication
+
+> *Note: Why is the following section not interactive?*
+>
+> Firebase limits the creation of over 100 users/per hour/per ip address ([Authentication Limits](https://firebase.google.com/docs/auth/limits)). This isn't a problem if most of your accounts are authenticated with a identity provider like google or facebook. This isn't a problem if you can expect your users to each have their own ip address. Actually, this isn't a problem in general unless you are interested in demonstrating users logging in and out as anonymous users. :)
+>
+> Because of these reasons, I have chosen to make this portion from examples rather than working code. This alleviates the need to write more complex code on the server side to deal with abusive/misconfigured/overeager clients that exceed the above limit.
+
+Most apps require some way of authenticating a user.
+Firestore includes a fairly robust [Authentication System](https://firebase.google.com/docs/auth).
+Use of the built in authentication system will allow you to complete your project
+more quickly and securely than rolling your own solutions.
+
+```clojure
+(def user-chan (get-user))
+
+(go
+  ;; The initial user-chan value is :firemore/logged-out as you are not logged in.
+  (assert (= :firemore/logged-out (<! user-chan)))
+
+  ;; Let's log you in as the anonymous user
+  (login-as-anonymous!)
+
+  ;; having done that, let's check what a user looks like
+  (println "(1) your current user is -> " (<! user-chan))
+
+  ;; Let's demonstrate logging in and out a few times. Note that your `:uid`
+  ;; changes every time you login again with a new anonymous user.
+  (login-as-anonymous!)
+  (println "(2) your current user is ->" (<! user-chan))
+
+  (login-as-anonymous!)
+  (println "(3) your current user is -> " (<! user-chan))
+
+  ;; Of course, you can also logout, let's demonstrate this.
+  (logout!)
+  (println "(4) your current user is -> " (= :firemore/logged-out (<! user-chan))))
+```
+
+The above code logs you in as various anonymous users. Anonymous does NOT mean
+unidentified (you have a unique user id in `:uid`). Anonymous does however mean that
+we don't know your `:email`, `:name`, or `:photo`. Anonymous means that if you
+were to logout from this account or loose access to this system, there would be
+no way for you to log back in as this anonymous user (though you could always
+login as a new anonymous user).
+
+```no-highlight
+Usage:
+(get-user)
+
+Returns a channel. puts! :firemore/logged-out when client is 
+not logged into Firestore. Atom will contain a user map when client is logged in 
+to Firestore. User map has the following form:
+
+{:uid <application_unique_id>
+ :email <user_email_address>
+ :name <user_identifier>
+ :photo <url_to_a_photo_for_this_user>}
+
+Note: :uid will always be present. :email, :name, :photo may be present depending
+on sign-in provider and/or whether you have set their values.
+
+```
+
+```no-highlight
+Usage:
+(logout!)
+
+Log out the currently logged in user (if any).
+```
+
+```no-highlight
+Usage:
+(login-as-anonymous!)
+
+Log out any existing user, then log in a new anonymous user.
+```
+
+```clojure
+(def user-chan (get-user))
+
+(go
+  (assert (= :firemore/logged-out (<! user-chan)))
+
+  (login-as-anonymous!)
+  (println "Check that we have a user ->" (<! user-chan))
+
+  (delete-user!)
+  (println "logged out and user is deleted ->" (= :firemore/logged-out
+                                                  (<! user-chan))))
+```
+
+Most applications will also need to allow users to delete their accounts.
+This is trivial in firemore. Note that this only deletes the user entry from the
+Firestore Authentication, it does not delete any associated data
+within the Firestore Database. For more on cleaning up after user deletion, see
+[Trigger a function on user deletion](https://firebase.google.com/docs/auth/extend-with-functions#trigger_a_function_on_user_deletion)
+
+```no-highlight
+Usage:
+(delete-user!)
+
+Deletes the currently logged in user from Firestore. This removes all sign-in
+providers for this user, as well as deleting the data in the user information
+map returned by (get-user-atom). Note that this does NOT delete information
+relating to the user from the actual Firestore database.
+```
+
+## Clojure Interop
+
+```no-highlight
+Usage:
+(fire->clj js-object)
+(fire->clj js-object opts)
+
+Returns the clojure form of the js-object document from Firestore. opts
+allows you to modify the conversion.
+```
+
+```no-highlight
+(clj->fire document)
+(clj->fire document options)
+
+Returns a javascript object that can be passed to Firestore for writes. opts
+allows you to modify the conversion.
+```
+
+# API
+
+# Contributing
+
+Pull Request are always welcome and appreciated. If you want to discuss firemore, I am available most readily:
+1. On [clojurians.slack.com under #firemore](https://clojurians.slack.com/messages/C073DKH9P/).
+1. Through the [issue tracking system](https://github.com/samedhi/firemore/issues).
+1. By email at stephen@read-line.com .
+
+# Credits
+
+[Stephen Cagle](https://samedhi.github.io/) is a Senior Software Engineer at [Dividend Finance](https://www.dividendfinance.com/) in San Francisco, CA. He is the original (currently only, but always accepting PRs!) creator/maintainer of firemore.
+[@github](https://github.com/samedhi)
+[@linkedin](https://www.linkedin.com/in/stephen-cagle-92b895102/)
+
+![Man (Stephen Cagle) holding beer & small dog (Chihuahua)](/img/stephen_and_nugget.jpg)
+
+# License
+
+MIT License
+
+Copyright (c) 2019 Stephen Cagle
