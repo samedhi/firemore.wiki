@@ -1,3 +1,5 @@
+<pre><code class="language-klipse">(map inc [1 2 3])</code></pre>
+
 # Firemore
 
 Firemore is a library for writing [clojure](https://clojure.org/)([script](https://clojurescript.org/)) applications using [Google Firestore](https://cloud.google.com/firestore).
