@@ -1,3 +1,12 @@
+<link rel="stylesheet" type="text/css" href="http://app.klipse.tech/css/codemirror.css">
+
+<script>
+    window.klipse_settings = {
+        selector: '.language-klipse'// css selector for the html elements you want to klipsify
+    };
+</script>
+<script src="http://app.klipse.tech/plugin/js/klipse_plugin.js"></script>
+
 <pre><code class="language-klipse">(map inc [1 2 3])</code></pre>
 
 # Firemore
