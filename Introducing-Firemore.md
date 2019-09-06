@@ -1,16 +1,3 @@
-{:title "README"
- :layout :post
- :klipse true
- :tags  ["documentation" "firemore" "firestore"]}
-
-# WIP WIP WIP WIP WIP WIP
-# THIS IS NOT IMPLEMENTED YET! I THOUGHT IT WOULD BE INTERESTING TO WRITE THE DOCUMENTATION FIRST AND THE ACTUAL TEST AND CODE SECOND. I AM CURRENTLY STILL WORKING ON THE DOCUMENTATION FOR THIS 
-- [x] Documentation
-- [x] Klipse Integration
-- [ ] Unit Test
-- [ ] Code
-- [ ] Example Project
-
 # Firemore
 
 Firemore is a library for writing [clojure](https://clojure.org/)([script](https://clojurescript.org/)) applications using [Google Firestore](https://cloud.google.com/firestore).
