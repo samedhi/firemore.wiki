@@ -1,1 +1,0 @@
-This document lays out the things necessary to work on the documentation `/content/md/pages/guide.md` of Firemore. The built and hosted result of the work can be seen at [firemore.org](https://firemore.org/).
