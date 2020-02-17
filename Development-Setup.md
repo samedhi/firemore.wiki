@@ -1,5 +1,5 @@
 # Summary
-This document lays out the steps necessary to work on both the library and the documentation of Firemore.
+This document lays out the steps necessary to work on both the **library** and the **documentation** of Firemore. The **library** is usable within clojurescript and is hosted on [clojars](https://clojars.org/org.clojars.samedhi/firemore). The documentation is an interactive guide hosted at [firemore.org](https://firemore.org/). 
 
 # Givens
 I am going to define the following terminal windows.
@@ -7,7 +7,8 @@ I am going to define the following terminal windows.
 - `<js-server>` - simple local CORS HTTP server to host compiled firemore code
 - `<cryogen>` - builds `guide.md` upon change to said document
 
-## Firemore Library Development
+# Firemore Library Development
+
 Type the following within your `<build>` terminal. 
 
 ```
@@ -18,13 +19,21 @@ This command is using [leiningen](https://leiningen.org/) to start up [figwheel]
 
 [figwheel](https://github.com/bhauman/lein-figwheel) has compiled our clojurescript code into javascript code. [figwheel](https://github.com/bhauman/lein-figwheel) will re-run compilation every time any clojurescript code within `/src` is modified.
 
-[figwheel](https://github.com/bhauman/lein-figwheel) has also set up a server at [`localhost:3449`](http://localhost:3449/). Go to `localhost:3449/` to get an exciting... blank screen. Leave this blank screen open. Switch over to `<build>` and note that it has now dropped into a `cljs` repl. Type the following in the REPL. 
+[figwheel](https://github.com/bhauman/lein-figwheel) has also set up a server at [`localhost:3449`](http://localhost:3449/). Go to `localhost:3449/` to get an exciting... blank screen. Leave this blank screen open. Switch over to `<build>` and note that it has now dropped into a `cljs` REPL. Type the following in the REPL. 
 
 ```
 dev:cljs.user=> (js/alert "This REPL is connected!")
 ``` 
 
-An alert popup message at `localhost:3449`! Your REPL is now connected to your running application and can be used to iteratively develop on firemore.
+And get an alert popup at `localhost:3449`! Your REPL is now connected to your running application and can be used to iteratively develop upon firemore.
 
-on the interactive guide example (`guide.md`) that is hosted at [firemore.org](https://firemore.org/). 
+# Firemore Guide Development
+
+The guide is a document outlining the principle features of firemore. It all exist within one file called `guide.md`. Doing local development on `guide.md` requires that we have a few things running.
+
+## Get the library compiled locally on your machine
+Go through [Firemore Library Development](#firemore-library-development) in order to have a local compiled copy of the firemore code base.
+
+Now 
+
 - `guide.md` -> `/content/md/pages/guide.md`
