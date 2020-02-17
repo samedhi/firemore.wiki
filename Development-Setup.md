@@ -39,7 +39,7 @@ The guide is a document outlining the principle features of firemore. It all exi
 ## Get the library compiled locally on your machine
 Go through [Firemore Library Development](#firemore-library-development) in order to have a local compiled copy of the firemore code base.
 
-# Host the locally compiled code
+## Host the locally compiled code
 Now open your `<js-server>` terminal and type the following (make sure you are at the root of this project).
 
 ```
@@ -47,7 +47,7 @@ Now open your `<js-server>` terminal and type the following (make sure you are a
 ```
 This spins up a CORS compatible server that will host the code created by the figwheel process run on `<build>`. 
 
-# Build & Host the actual guide.md file
+## Build & Host the actual guide.md file
 
 Almost there, now just run the following command in your `<cryogen>` terminal.
 ```
