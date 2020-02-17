@@ -4,4 +4,5 @@ The documentation is written using [Cryogen](https://github.com/cryogen-project/
 
 With that said, there are clearly a few issues with the code layout I have done here.
 1. The actual source (`/src`) and the documentation (`/content`) are all mixed in this one project. I think this is OK in general, but Cryogen has so many other dependent directories that it makes the core of the project look a little muddled. I would like to reduce it down to some small number of components like `/api`, `/doc`, `/src/`, `/test`. 
-1. The development of the documentation has a rather laborious setup. It would be good to figure out a better way to deal with this
+1. Working on the documentation is a rather laborious process.
+1. The testing feedback could be easier to setup/iterate upon.
