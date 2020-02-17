@@ -32,7 +32,7 @@ dev:cljs.user=> (js/alert "This REPL is connected!") ;; within our <build> termi
 
 And get an alert popup at `localhost:3449`! Your REPL is now connected to your running application and can be used to iteratively develop upon firemore.
 
-# Firemore Guide Development
+# Firemore User Guide Development
 
 The guide is a document outlining the principle features of firemore. It all exist within one file called `guide.md` at `/content/md/pages/guide.md`. Doing local development on `guide.md` requires that we have a few things running.
 
@@ -47,7 +47,7 @@ Now open your `<js-server>` terminal and type the following (make sure you are a
 ```
 This spins up a CORS compatible server that will host the code created by the figwheel process run on `<build>`. 
 
-## Build & Host the actual guide.md file
+## Build & Host the User Guide
 
 Almost there, now just run the following command in your `<cryogen>` terminal.
 ```
